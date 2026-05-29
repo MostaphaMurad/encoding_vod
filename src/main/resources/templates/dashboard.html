@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{layout :: layout(pageTitle='Dashboard', page='dashboard', content=~{::main}, scripts=~{::script}, headExtra=~{::style})}">
+<style>
+  .jobs-summary { display:flex; gap:10px; flex-wrap:wrap; }
+</style>
+<main>
+  <div class="page-header">
+    <div>
+      <div class="page-title">Dashboard</div>
+      <div class="page-sub">Platform overview at a glance</div>
+    </div>
+  </div>
+
+  <!-- Stat cards -->
+  <div class="stat-grid">
+    <div class="stat-card">
+      <div class="stat-icon">🎬</div>
+      <div class="stat-label">Total Videos</div>
+      <div class="stat-value" th:text="${stats.totalVideos}">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">👥</div>
+      <div class="stat-label">Total Users</div>
+      <div class="stat-value" th:text="${stats.totalUsers}">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">⚙️</div>
+      <div class="stat-label">Total Jobs</div>
+      <div class="stat-value" th:text="${stats.totalJobs}">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">📊</div>
+      <div class="stat-label">Total Views</div>
+      <div class="stat-value" th:text="${stats.totalViews}">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">📡</div>
+      <div class="stat-label">Bandwidth Served</div>
+      <div class="stat-value" style="font-size:1.2rem" th:text="${stats.totalBandwidthFormatted}">0 B</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">💾</div>
+      <div class="stat-label">Storage Used</div>
+      <div class="stat-value" style="font-size:1.2rem" th:text="${stats.storageUsedFormatted}">0 B</div>
+    </div>
+  </div>
+
+  <!-- Jobs summary -->
+  <div class="card mb-4">
+    <div class="card-header">
+      <span>⚙️ Encoding Queue</span>
+      <a th:href="@{/ui/jobs}" class="btn btn-ghost btn-sm">View all →</a>
+    </div>
+    <div class="card-body">
+      <div class="jobs-summary">
+        <div class="chip">🟡 Queued <strong th:text="${stats.queuedJobs}">0</strong></div>
+        <div class="chip">🔵 Running <strong th:text="${stats.runningJobs}">0</strong></div>
+        <div class="chip">🔴 Failed <strong th:text="${stats.failedJobs}">0</strong></div>
+        <div class="chip">⚪ Total <strong th:text="${stats.totalJobs}">0</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick actions -->
+  <div class="card">
+    <div class="card-header">🚀 Quick Actions</div>
+    <div class="card-body" style="display:flex;gap:12px;flex-wrap:wrap">
+      <a th:href="@{/ui/videos}" class="btn btn-primary">🎬 Manage Videos</a>
+      <a th:href="@{/ui/jobs}" class="btn btn-ghost">⚙️ View Jobs</a>
+      <a th:href="@{/ui/analytics}" class="btn btn-ghost">📊 Analytics</a>
+      <a th:href="@{/player.html}" target="_blank" class="btn btn-ghost">▶️ Open Player</a>
+    </div>
+  </div>
+</main>
+<script></script>
+</html>

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:fragment="head(pageTitle)">
+  <meta charset="UTF-8"/>
+  <title th:text="${pageTitle} + ' — Encoding VOD'">Encoding VOD</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" th:href="@{/css/ui.css}"/>
+</head>
+
+<body th:fragment="layout(pageTitle, page, content, scripts, headExtra)">
+<head>
+  <meta charset="UTF-8"/>
+  <title th:text="${pageTitle} + ' — Encoding VOD'">Encoding VOD</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+  <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}"/>
+  <link rel="stylesheet" th:href="@{/css/ui.css}"/>
+  <th:block th:replace="${headExtra}"/>
+</head>
+<body>
+
+<!-- ── Sidebar ───────────────────────────────────────────────────────────── -->
+<aside class="sidebar">
+  <a class="sidebar-brand" th:href="@{/ui/dashboard}">
+    <div class="brand-icon">🎬</div>
+    <div>
+      <div class="brand-name">Encoding VOD</div>
+      <div class="brand-sub">Admin Console</div>
+    </div>
+  </a>
+
+  <nav class="sidebar-nav">
+    <div class="nav-section">Main</div>
+    <a th:href="@{/ui/dashboard}"
+       th:classappend="${page == 'dashboard'} ? ' active'"
+       class="nav-link">
+      <span class="icon">🏠</span> Dashboard
+    </a>
+    <a th:href="@{/ui/videos}"
+       th:classappend="${page == 'videos'} ? ' active'"
+       class="nav-link">
+      <span class="icon">🎬</span> Videos
+    </a>
+    <a th:href="@{/ui/jobs}"
+       th:classappend="${page == 'jobs'} ? ' active'"
+       class="nav-link">
+      <span class="icon">⚙️</span> Encoding Jobs
+    </a>
+
+    <div class="nav-section">Insights</div>
+    <a th:href="@{/ui/analytics}"
+       th:classappend="${page == 'analytics'} ? ' active'"
+       class="nav-link">
+      <span class="icon">📊</span> Analytics
+    </a>
+
+    <div class="nav-section">Streaming</div>
+    <a th:href="@{/player.html}" target="_blank" class="nav-link">
+      <span class="icon">▶️</span> HLS Player
+    </a>
+    <a href="/swagger-ui.html" target="_blank" class="nav-link">
+      <span class="icon">🔌</span> REST API Docs
+    </a>
+  </nav>
+
+  <div class="sidebar-footer">
+    <span sec:authentication="name">User</span>
+    &nbsp;·&nbsp;
+    <a th:href="@{/logout}">Sign out</a>
+  </div>
+</aside>
+
+<!-- ── Main ──────────────────────────────────────────────────────────────── -->
+<div class="main-wrap">
+  <header class="topbar">
+    <span class="topbar-title" th:text="${pageTitle}">Page</span>
+    <div class="topbar-right">
+      <div class="user-chip">
+        <div class="user-avatar"
+             th:text="${#strings.substring(#authentication.name, 0, 1).toUpperCase()}">U</div>
+        <span sec:authentication="name">User</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="content">
+    <!-- Flash alerts -->
+    <div th:if="${success}" class="alert alert-success">✅&nbsp;<span th:text="${success}"></span></div>
+    <div th:if="${error}"   class="alert alert-error">❌&nbsp;<span th:text="${error}"></span></div>
+    <div th:if="${info}"    class="alert alert-info">ℹ️&nbsp;<span th:text="${info}"></span></div>
+
+    <!-- Page content -->
+    <th:block th:replace="${content}"/>
+  </div>
+</div>
+
+<th:block th:replace="${scripts}"/>
+</body>
+</html>

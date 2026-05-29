@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(pageTitle='Analytics', page='analytics', content=~{::main}, scripts=~{::script}, headExtra=~{::style})}">
+<style>
+  .analytics-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-bottom:28px; }
+  @media(max-width:800px){ .analytics-grid{ grid-template-columns:1fr; } }
+  .chart-wrap { position:relative; height:260px; }
+</style>
+<main>
+  <div class="page-header">
+    <div>
+      <div class="page-title">Analytics</div>
+      <div class="page-sub">Platform-wide usage and bandwidth statistics</div>
+    </div>
+  </div>
+
+  <!-- Platform summary stats -->
+  <div class="stat-grid" style="margin-bottom:28px">
+    <div class="stat-card">
+      <div class="stat-icon">👁</div>
+      <div class="stat-label">Total Views</div>
+      <div class="stat-value" th:text="${stats.totalViews}">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">📡</div>
+      <div class="stat-label">Bandwidth Served</div>
+      <div class="stat-value" style="font-size:1.2rem" th:text="${stats.totalBandwidthFormatted}">0 B</div>
+      <div class="stat-sub" th:text="${stats.totalBytesServed + ' bytes'}"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">🎬</div>
+      <div class="stat-label">Total Videos</div>
+      <div class="stat-value" th:text="${stats.totalVideos}">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">💾</div>
+      <div class="stat-label">Storage Used</div>
+      <div class="stat-value" style="font-size:1.2rem" th:text="${stats.storageUsedFormatted}">0 B</div>
+    </div>
+  </div>
+
+  <!-- Job status breakdown -->
+  <div class="analytics-grid">
+
+    <div class="card">
+      <div class="card-header">⚙️ Job Status Breakdown</div>
+      <div class="card-body">
+        <div class="chart-wrap">
+          <canvas id="jobChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">📊 Storage vs Bandwidth</div>
+      <div class="card-body">
+        <div class="chart-wrap">
+          <canvas id="storageChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Job numbers table -->
+  <div class="card">
+    <div class="card-header">📋 Encoding Summary</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Metric</th><th>Value</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Queued Jobs</td>
+              <td><span class="badge badge-queued" th:text="${stats.queuedJobs}">0</span></td></tr>
+          <tr><td>Running Jobs</td>
+              <td><span class="badge badge-running" th:text="${stats.runningJobs}">0</span></td></tr>
+          <tr><td>Failed Jobs</td>
+              <td><span class="badge badge-failed" th:text="${stats.failedJobs}">0</span></td></tr>
+          <tr><td>Total Jobs</td>
+              <td><strong th:text="${stats.totalJobs}">0</strong></td></tr>
+          <tr><td>Total Users</td>
+              <td><strong th:text="${stats.totalUsers}">0</strong></td></tr>
+          <tr><td>Total Videos</td>
+              <td><strong th:text="${stats.totalVideos}">0</strong></td></tr>
+          <tr><td>Total Views (segments served)</td>
+              <td><strong th:text="${stats.totalViews}">0</strong></td></tr>
+          <tr><td>Bandwidth Served</td>
+              <td><strong th:text="${stats.totalBandwidthFormatted}">0 B</strong></td></tr>
+          <tr><td>Storage Used</td>
+              <td><strong th:text="${stats.storageUsedFormatted}">0 B</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<script th:inline="javascript">
+  const queued  = /*[[${stats.queuedJobs}]]*/ 0;
+  const running = /*[[${stats.runningJobs}]]*/ 0;
+  const failed  = /*[[${stats.failedJobs}]]*/ 0;
+  const total   = /*[[${stats.totalJobs}]]*/ 0;
+  const completed = Math.max(0, total - queued - running - failed);
+
+  const storageBytes   = /*[[${stats.storageUsedBytes}]]*/ 0;
+  const bandwidthBytes = /*[[${stats.totalBytesServed}]]*/ 0;
+
+  const chartDefaults = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { labels: { color: '#94a3b8', font: { family: 'Inter', size: 12 } } }
+    }
+  };
+
+  // Job status doughnut
+  new Chart(document.getElementById('jobChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Completed', 'Queued', 'Running', 'Failed'],
+      datasets: [{
+        data: [completed, queued, running, failed],
+        backgroundColor: ['#10b981', '#f59e0b', '#3b82f6', '#ef4444'],
+        borderColor: '#151d30',
+        borderWidth: 3
+      }]
+    },
+    options: { ...chartDefaults, cutout: '65%' }
+  });
+
+  // Storage vs bandwidth bar
+  new Chart(document.getElementById('storageChart'), {
+    type: 'bar',
+    data: {
+      labels: ['Storage Used', 'Bandwidth Served'],
+      datasets: [{
+        label: 'Bytes',
+        data: [storageBytes, bandwidthBytes],
+        backgroundColor: ['rgba(124,58,237,0.6)', 'rgba(167,139,250,0.6)'],
+        borderColor:      ['#7c3aed', '#a78bfa'],
+        borderWidth: 2,
+        borderRadius: 6
+      }]
+    },
+    options: {
+      ...chartDefaults,
+      scales: {
+        y: {
+          ticks: { color: '#64748b',
+            callback: v => v >= 1073741824 ? (v/1073741824).toFixed(1)+' GB'
+                        : v >= 1048576 ? (v/1048576).toFixed(1)+' MB'
+                        : v >= 1024 ? (v/1024).toFixed(1)+' KB' : v+' B' },
+          grid: { color: 'rgba(255,255,255,0.05)' }
+        },
+        x: { ticks: { color: '#64748b' }, grid: { display: false } }
+      }
+    }
+  });
+</script>
+</html>

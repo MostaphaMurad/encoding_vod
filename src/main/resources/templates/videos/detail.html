@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(pageTitle=${video.title}, page='videos', content=~{::main}, scripts=~{::script}, headExtra=~{::style})}">
+<style>
+  .detail-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  .meta-row { display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid rgba(255,255,255,0.05); font-size:0.85rem; }
+  .meta-row:last-child { border-bottom:none; }
+  .meta-key { color:var(--muted); }
+  .meta-val { color:var(--text); font-weight:500; text-align:right; }
+  .video-container { background:#000; border-radius:12px; overflow:hidden; aspect-ratio:16/9; position:relative; }
+  video { width:100%; height:100%; display:block; }
+  .rendition-row td:first-child { font-weight:600; color:var(--accent-light); }
+  .progress-label { display:flex; justify-content:space-between; font-size:0.78rem; color:var(--muted); margin-bottom:6px; }
+  @media(max-width:900px){ .detail-grid{ grid-template-columns:1fr; } }
+</style>
+<main>
+  <!-- Breadcrumb -->
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:20px;font-size:0.82rem;color:var(--muted)">
+    <a th:href="@{/ui/videos}" style="color:var(--muted);text-decoration:none">🎬 Videos</a>
+    <span>/</span>
+    <span th:text="${video.title}" style="color:var(--text)">Video</span>
+  </div>
+
+  <div class="page-header">
+    <div>
+      <div class="page-title" th:text="${video.title}">Title</div>
+      <div class="page-sub">
+        <span th:class="'badge badge-' + ${video.status.name().toLowerCase()}"
+              th:text="${video.status}">STATUS</span>
+        &nbsp;
+        <span class="text-muted text-sm" th:text="${video.id}">ID</span>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px">
+      <a th:if="${video.status.name() == 'READY'}"
+         th:href="@{/player.html(v=${video.id})}"
+         target="_blank" class="btn btn-primary">▶ Open Player</a>
+      <form th:action="@{/ui/videos/{id}/delete(id=${video.id})}" method="post"
+            onsubmit="return confirm('Delete this video and all encoded files?')">
+        <button type="submit" class="btn btn-danger">🗑 Delete</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="detail-grid">
+
+    <!-- ── LEFT: Player + Metadata ── -->
+    <div style="display:flex;flex-direction:column;gap:20px">
+
+      <!-- Player (only when READY) -->
+      <div th:if="${video.status.name() == 'READY'}" class="card">
+        <div class="card-header">▶️ Preview</div>
+        <div style="padding:0">
+          <div class="video-container">
+            <video id="videoEl" controls playsinline></video>
+          </div>
+          <div style="padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--border)">
+            <div class="chip">🖥 <strong id="statRes">Auto</strong></div>
+            <div class="chip">⚡ <strong id="statBw">—</strong></div>
+            <div class="chip">📦 <strong id="statBuf">—</strong></div>
+            <select id="qualSel" onchange="changeQuality()"
+                    style="margin-left:auto;background:var(--bg-surface);border:1px solid var(--border);
+                           color:var(--text);padding:5px 10px;border-radius:6px;font-size:0.8rem">
+              <option value="-1">Auto (ABR)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Encoding progress (when not READY) -->
+      <div th:if="${video.status.name() != 'READY'}" class="card"
+           th:id="'progressCard'" style="border-color:rgba(59,130,246,0.3)">
+        <div class="card-header">⚙️ Encoding Progress</div>
+        <div class="card-body">
+          <div th:if="${job != null}">
+            <div class="progress-label">
+              <span th:text="${job.currentStage ?: job.status}">Stage</span>
+              <span th:text="${job.progress + '%'}">0%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" th:style="'width:' + ${job.progress} + '%'"></div>
+            </div>
+            <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+              <div class="chip">Retry <strong th:text="${job.retryCount + '/' + job.maxRetries}">0/3</strong></div>
+              <div class="chip">Priority <strong th:text="${job.priority}">0</strong></div>
+            </div>
+            <div th:if="${job.errorMessage}" class="alert alert-error" style="margin-top:12px;font-size:0.82rem"
+                 th:text="${job.errorMessage}"></div>
+          </div>
+          <div th:unless="${job != null}" class="text-muted text-sm">No encoding job found.</div>
+          <div style="margin-top:16px;font-size:0.78rem;color:var(--muted)">
+            ⏱ This page auto-refreshes every 5 seconds while encoding…
+          </div>
+        </div>
+      </div>
+
+      <!-- Metadata -->
+      <div class="card">
+        <div class="card-header">📋 Metadata</div>
+        <div class="card-body">
+          <div class="meta-row"><span class="meta-key">Video ID</span><span class="meta-val text-sm" th:text="${video.id}">—</span></div>
+          <div class="meta-row"><span class="meta-key">Source Type</span><span class="meta-val"><span class="badge badge-pending" th:text="${video.sourceType}">—</span></span></div>
+          <div class="meta-row"><span class="meta-key">Original File</span><span class="meta-val truncate" th:text="${video.originalFilename ?: '—'}">—</span></div>
+          <div class="meta-row">
+            <span class="meta-key">Duration</span>
+            <span class="meta-val" th:text="${video.durationSeconds != null ? #numbers.formatDecimal(video.durationSeconds,1,0) + ' seconds' : '—'}">—</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-key">Source Resolution</span>
+            <span class="meta-val" th:text="${video.sourceWidth != null ? video.sourceWidth + ' × ' + video.sourceHeight : '—'}">—</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-key">Original Size</span>
+            <span class="meta-val" th:text="${video.originalSizeBytes != null ? #numbers.formatDecimal(video.originalSizeBytes / 1048576.0, 1, 1) + ' MB' : '—'}">—</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-key">Created</span>
+            <span class="meta-val" th:text="${#temporals.format(video.createdAt, 'dd MMM yyyy HH:mm')}">—</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-key">Updated</span>
+            <span class="meta-val" th:text="${#temporals.format(video.updatedAt, 'dd MMM yyyy HH:mm')}">—</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── RIGHT: Renditions + Job + Analytics ── -->
+    <div style="display:flex;flex-direction:column;gap:20px">
+
+      <!-- Renditions -->
+      <div class="card">
+        <div class="card-header">🎞 Renditions</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Label</th><th>Resolution</th><th>Video</th><th>Audio</th><th>Size</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+              <tr th:if="${renditions.isEmpty()}">
+                <td colspan="6" class="text-muted text-sm" style="padding:20px">No renditions yet.</td>
+              </tr>
+              <tr th:each="r : ${renditions}">
+                <td th:text="${r.label}">720p</td>
+                <td class="text-sm" th:text="${r.width + '×' + r.height}">1280×720</td>
+                <td class="text-sm text-muted" th:text="${r.bitrateKbps + ' kbps'}">—</td>
+                <td class="text-sm text-muted" th:text="${r.audioBitrateKbps + ' kbps'}">—</td>
+                <td class="text-sm text-muted"
+                    th:text="${r.sizeBytes != null ? #numbers.formatDecimal(r.sizeBytes/1048576.0,1,1) + ' MB' : '—'}">—</td>
+                <td><span th:class="'badge badge-' + ${r.status.name().toLowerCase()}"
+                          th:text="${r.status}">—</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Stream URLs (when READY) -->
+      <div th:if="${video.status.name() == 'READY'}" class="card">
+        <div class="card-header">🔗 Stream URLs</div>
+        <div class="card-body">
+          <div class="form-group">
+            <label class="form-label">Master Playlist (ABR)</label>
+            <input type="text" class="form-control" readonly
+                   th:value="'/stream/' + ${video.id} + '/master.m3u8'"
+                   onclick="this.select();document.execCommand('copy');"
+                   title="Click to copy"/>
+          </div>
+          <div th:each="r : ${renditions}" class="form-group" th:if="${r.status.name() == 'DONE'}">
+            <label class="form-label" th:text="${r.label}">Label</label>
+            <input type="text" class="form-control" readonly
+                   th:value="'/stream/' + ${video.id} + '/' + ${r.label} + '/index.m3u8'"
+                   onclick="this.select();document.execCommand('copy');"
+                   title="Click to copy"/>
+          </div>
+        </div>
+      </div>
+
+      <!-- Job detail -->
+      <div th:if="${job != null}" class="card">
+        <div class="card-header">
+          ⚙️ Encoding Job #<span th:text="${job.id}">0</span>
+          <div style="display:flex;gap:6px">
+            <form th:if="${job.status.name() == 'QUEUED' or job.status.name() == 'RUNNING'}"
+                  th:action="@{/ui/jobs/{id}/cancel(id=${job.id})}" method="post">
+              <button class="btn btn-danger btn-sm">Cancel</button>
+            </form>
+            <form th:if="${job.status.name() == 'FAILED' or job.status.name() == 'CANCELLED'}"
+                  th:action="@{/ui/jobs/{id}/retry(id=${job.id})}" method="post">
+              <button class="btn btn-warning btn-sm">Retry</button>
+            </form>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="meta-row"><span class="meta-key">Status</span>
+            <span><span th:class="'badge badge-' + ${job.status.name().toLowerCase()}" th:text="${job.status}">—</span></span></div>
+          <div class="meta-row"><span class="meta-key">Progress</span><span class="meta-val" th:text="${job.progress + '%'}">0%</span></div>
+          <div class="meta-row"><span class="meta-key">Stage</span><span class="meta-val text-sm" th:text="${job.currentStage ?: '—'}">—</span></div>
+          <div class="meta-row"><span class="meta-key">Priority</span><span class="meta-val" th:text="${job.priority}">0</span></div>
+          <div class="meta-row"><span class="meta-key">Retries</span><span class="meta-val" th:text="${job.retryCount + ' / ' + job.maxRetries}">0/3</span></div>
+          <div class="meta-row" th:if="${job.startedAt != null}">
+            <span class="meta-key">Started</span>
+            <span class="meta-val text-sm" th:text="${#temporals.format(job.startedAt, 'dd MMM HH:mm:ss')}">—</span>
+          </div>
+          <div class="meta-row" th:if="${job.completedAt != null}">
+            <span class="meta-key">Completed</span>
+            <span class="meta-val text-sm" th:text="${#temporals.format(job.completedAt, 'dd MMM HH:mm:ss')}">—</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Analytics -->
+      <div class="card">
+        <div class="card-header">📊 Analytics</div>
+        <div class="card-body">
+          <div class="meta-row"><span class="meta-key">Total Views</span><span class="meta-val" th:text="${analytics.totalViews}">0</span></div>
+          <div class="meta-row"><span class="meta-key">Bandwidth Served</span><span class="meta-val" th:text="${analytics.totalBandwidthFormatted}">0 B</span></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<script th:inline="javascript">
+  const videoId   = /*[[${video.id}]]*/ '';
+  const isReady   = /*[[${video.status.name() == 'READY'}]]*/ false;
+  const isEncoding = /*[[${video.status.name() == 'PENDING' || video.status.name() == 'PROCESSING'}]]*/ false;
+
+  // Auto-refresh while encoding
+  if (isEncoding) {
+    setTimeout(() => location.reload(), 5000);
+  }
+
+  // HLS.js player
+  if (isReady) {
+    const src = '/stream/' + videoId + '/master.m3u8';
+    const videoEl = document.getElementById('videoEl');
+    if (videoEl && typeof Hls !== 'undefined' && Hls.isSupported()) {
+      const hls = new Hls({ enableWorker: true });
+      hls.loadSource(src);
+      hls.attachMedia(videoEl);
+      hls.on(Hls.Events.MANIFEST_PARSED, (_, data) => {
+        const sel = document.getElementById('qualSel');
+        data.levels.forEach((l, i) => {
+          const o = document.createElement('option');
+          o.value = i;
+          o.textContent = l.height + 'p — ' + Math.round(l.bitrate/1000) + ' kbps';
+          sel.appendChild(o);
+        });
+        videoEl.play().catch(() => {});
+      });
+      window.hlsInstance = hls;
+      setInterval(() => {
+        const l = hls.currentLevel >= 0 ? hls.levels[hls.currentLevel] : null;
+        document.getElementById('statRes').textContent = l ? l.width+'×'+l.height : 'Auto';
+        document.getElementById('statBw').textContent  = Math.round(hls.bandwidthEstimate/1000)+' kbps';
+        if (videoEl.buffered.length > 0) {
+          const buf = videoEl.buffered.end(videoEl.buffered.length-1) - videoEl.currentTime;
+          document.getElementById('statBuf').textContent = buf.toFixed(1)+'s';
+        }
+      }, 1000);
+    } else if (videoEl && videoEl.canPlayType('application/vnd.apple.mpegurl')) {
+      videoEl.src = src; videoEl.play().catch(() => {});
+    }
+  }
+
+  function changeQuality() {
+    if (window.hlsInstance) window.hlsInstance.currentLevel = parseInt(document.getElementById('qualSel').value);
+  }
+</script>
+
+<!-- HLS.js (only load when video is READY) -->
+<th:block th:if="${video.status.name() == 'READY'}">
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+</th:block>
+</html>

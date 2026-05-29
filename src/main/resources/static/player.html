@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Encoding VOD — Preview Player</title>
+  <meta name="description" content="HLS adaptive bitrate video preview player powered by HLS.js"/>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-base:    #080b14;
+      --bg-surface: #0f1626;
+      --bg-card:    #151d30;
+      --accent:     #7c3aed;
+      --accent-light:#a78bfa;
+      --accent-glow: rgba(124,58,237,0.35);
+      --success:    #10b981;
+      --warning:    #f59e0b;
+      --danger:     #ef4444;
+      --text:       #e2e8f0;
+      --muted:      #64748b;
+      --border:     rgba(124,58,237,0.2);
+    }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg-base);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 32px;
+      background: rgba(15,22,38,0.8);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .logo {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-light));
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+    }
+    header h1 { font-size: 1.1rem; font-weight: 600; color: var(--text); }
+    header span { font-size: 0.75rem; color: var(--muted); margin-left: auto; }
+
+    /* ── Main layout ── */
+    main {
+      flex: 1;
+      max-width: 1100px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 32px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* ── Video ID input ── */
+    .input-row {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+    .input-row input {
+      flex: 1;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      color: var(--text);
+      font-size: 0.9rem;
+      font-family: 'Inter', monospace;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .input-row input:focus { border-color: var(--accent-light); }
+    .btn {
+      background: linear-gradient(135deg, var(--accent), #9333ea);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 24px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.15s;
+      white-space: nowrap;
+    }
+    .btn:hover { opacity: 0.88; transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+    .btn-sm {
+      padding: 7px 14px;
+      font-size: 0.8rem;
+      border-radius: 7px;
+    }
+
+    /* ── Player card ── */
+    .player-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 0 60px var(--accent-glow);
+      display: none;
+    }
+    .player-card.visible { display: block; }
+
+    .video-wrapper {
+      position: relative;
+      background: #000;
+      aspect-ratio: 16/9;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      display: block;
+      outline: none;
+    }
+
+    /* ── Stats bar ── */
+    .stats-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 16px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-surface);
+      align-items: center;
+    }
+    .stat-chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 5px 12px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .stat-chip strong { color: var(--accent-light); }
+    .quality-select {
+      margin-left: auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      outline: none;
+      cursor: pointer;
+    }
+
+    /* ── Info panel ── */
+    .info-panel {
+      display: none;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      padding: 20px;
+      border-top: 1px solid var(--border);
+    }
+    .info-panel.visible { display: grid; }
+
+    .info-block h3 {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .info-block p {
+      font-size: 0.88rem;
+      color: var(--text);
+      word-break: break-all;
+    }
+    .renditions-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .rendition-tag {
+      background: linear-gradient(135deg, var(--accent), #9333ea);
+      color: #fff;
+      border-radius: 6px;
+      padding: 3px 10px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    /* ── Status banner ── */
+    #statusBanner {
+      display: none;
+      padding: 14px 20px;
+      border-radius: 12px;
+      font-size: 0.88rem;
+      font-weight: 500;
+      align-items: center;
+      gap: 10px;
+    }
+    #statusBanner.info  { display:flex; background: rgba(124,58,237,0.12); border:1px solid var(--border); color: var(--accent-light); }
+    #statusBanner.error { display:flex; background: rgba(239,68,68,0.12);  border:1px solid rgba(239,68,68,0.3); color:#fca5a5; }
+    #statusBanner.ok    { display:flex; background: rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.3); color:#6ee7b7; }
+
+    /* ── Progress poll ── */
+    .progress-card {
+      display: none;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 24px;
+    }
+    .progress-card.visible { display: block; }
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .progress-bar-track {
+      height: 8px;
+      background: var(--bg-surface);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-light));
+      border-radius: 99px;
+      transition: width 0.4s ease;
+      width: 0%;
+    }
+    .stage-text {
+      font-size: 0.8rem;
+      color: var(--accent-light);
+      margin-top: 8px;
+    }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center;
+      padding: 20px;
+      font-size: 0.75rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+    }
+    footer a { color: var(--accent-light); text-decoration: none; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🎬</div>
+  <h1>Encoding VOD — Preview Player</h1>
+  <span id="hlsVersion"></span>
+</header>
+
+<main>
+
+  <!-- Video ID input -->
+  <div class="input-row">
+    <input type="text" id="videoIdInput" placeholder="Enter Video ID (UUID)…" autocomplete="off"/>
+    <button class="btn" onclick="loadVideo()">▶ Load</button>
+  </div>
+
+  <!-- Status banner -->
+  <div id="statusBanner"></div>
+
+  <!-- Encoding progress (shown while not READY) -->
+  <div class="progress-card" id="progressCard">
+    <div class="progress-label">
+      <span id="progressStage">Initializing…</span>
+      <span id="progressPct">0%</span>
+    </div>
+    <div class="progress-bar-track">
+      <div class="progress-bar-fill" id="progressFill"></div>
+    </div>
+    <div class="stage-text" id="stageText"></div>
+  </div>
+
+  <!-- Player card -->
+  <div class="player-card" id="playerCard">
+    <div class="video-wrapper">
+      <video id="videoEl" controls playsinline></video>
+    </div>
+
+    <div class="stats-bar">
+      <div class="stat-chip">🖥️ Resolution: <strong id="statRes">—</strong></div>
+      <div class="stat-chip">⚡ Bandwidth: <strong id="statBw">—</strong></div>
+      <div class="stat-chip">🎞️ FPS: <strong id="statFps">—</strong></div>
+      <div class="stat-chip">📦 Buffer: <strong id="statBuf">—</strong></div>
+      <select class="quality-select" id="qualitySelect" onchange="changeQuality()">
+        <option value="-1">Auto (ABR)</option>
+      </select>
+    </div>
+
+    <div class="info-panel" id="infoPanel">
+      <div class="info-block">
+        <h3>Video ID</h3>
+        <p id="infoId">—</p>
+      </div>
+      <div class="info-block">
+        <h3>Title</h3>
+        <p id="infoTitle">—</p>
+      </div>
+      <div class="info-block">
+        <h3>Duration</h3>
+        <p id="infoDuration">—</p>
+      </div>
+      <div class="info-block">
+        <h3>Source Resolution</h3>
+        <p id="infoSource">—</p>
+      </div>
+      <div class="info-block" style="grid-column:1/-1">
+        <h3>Available Renditions</h3>
+        <div class="renditions-list" id="infoRenditions"></div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  Powered by <a href="https://github.com/video-dev/hls.js">HLS.js</a> &amp; Spring Boot &nbsp;|&nbsp;
+  <a href="/api/analytics/dashboard">Dashboard API</a> &nbsp;|&nbsp;
+  Encoding VOD Platform
+</footer>
+
+<script>
+  // ── HLS.js version tag
+  if (typeof Hls !== 'undefined') {
+    document.getElementById('hlsVersion').textContent = 'HLS.js ' + Hls.version;
+  }
+
+  // ── Read ?v= param on load
+  window.addEventListener('load', () => {
+    const params = new URLSearchParams(location.search);
+    const vid = params.get('v');
+    if (vid) {
+      document.getElementById('videoIdInput').value = vid;
+      loadVideo();
+    }
+  });
+
+  let hls = null;
+  let pollTimer = null;
+
+  function showBanner(msg, type) {
+    const el = document.getElementById('statusBanner');
+    el.className = type;
+    el.innerHTML = (type === 'error' ? '❌ ' : type === 'ok' ? '✅ ' : 'ℹ️ ') + msg;
+  }
+  function hideBanner() {
+    document.getElementById('statusBanner').className = '';
+    document.getElementById('statusBanner').style.display = 'none';
+  }
+
+  function loadVideo() {
+    const videoId = document.getElementById('videoIdInput').value.trim();
+    if (!videoId) { showBanner('Please enter a Video ID.', 'error'); return; }
+
+    // Update URL without reload
+    const url = new URL(location.href);
+    url.searchParams.set('v', videoId);
+    history.replaceState(null, '', url.toString());
+
+    stopPoll();
+    fetchVideoStatus(videoId);
+  }
+
+  async function fetchVideoStatus(videoId) {
+    showBanner('Loading video info…', 'info');
+    try {
+      const token = localStorage.getItem('jwtToken');
+      const headers = token ? { 'Authorization': 'Bearer ' + token } : {};
+      const res = await fetch('/api/videos/' + videoId, { headers });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        showBanner(err.message || 'Video not found.', 'error');
+        return;
+      }
+      const video = await res.json();
+      handleVideoStatus(video);
+    } catch (e) {
+      showBanner('Network error: ' + e.message, 'error');
+    }
+  }
+
+  function handleVideoStatus(video) {
+    fillInfo(video);
+
+    if (video.status === 'READY') {
+      hideBanner();
+      document.getElementById('progressCard').classList.remove('visible');
+      initPlayer(video);
+    } else if (video.status === 'FAILED') {
+      showBanner('Encoding failed: ' + (video.currentJob?.errorMessage || 'Unknown error'), 'error');
+      document.getElementById('progressCard').classList.remove('visible');
+    } else {
+      // PENDING / PROCESSING
+      showBanner('Video is being encoded — auto-refreshing…', 'info');
+      updateProgress(video.currentJob);
+      document.getElementById('progressCard').classList.add('visible');
+      pollTimer = setInterval(() => fetchVideoStatus(video.id), 3000);
+    }
+  }
+
+  function updateProgress(job) {
+    if (!job) return;
+    const pct = job.progress || 0;
+    document.getElementById('progressFill').style.width = pct + '%';
+    document.getElementById('progressPct').textContent = pct + '%';
+    document.getElementById('progressStage').textContent = job.status;
+    document.getElementById('stageText').textContent = job.currentStage || '';
+  }
+
+  function fillInfo(video) {
+    document.getElementById('infoId').textContent = video.id;
+    document.getElementById('infoTitle').textContent = video.title || '—';
+    document.getElementById('infoDuration').textContent = video.durationSeconds
+      ? formatDuration(video.durationSeconds) : '—';
+    document.getElementById('infoSource').textContent =
+      (video.sourceWidth && video.sourceHeight)
+        ? video.sourceWidth + 'x' + video.sourceHeight : '—';
+
+    const rendDiv = document.getElementById('infoRenditions');
+    rendDiv.innerHTML = '';
+    (video.renditions || []).filter(r => r.status === 'DONE').forEach(r => {
+      const tag = document.createElement('span');
+      tag.className = 'rendition-tag';
+      tag.textContent = r.label;
+      rendDiv.appendChild(tag);
+    });
+
+    document.getElementById('infoPanel').classList.add('visible');
+  }
+
+  function initPlayer(video) {
+    const videoEl = document.getElementById('videoEl');
+    const src = video.streamUrl || ('/stream/' + video.id + '/master.m3u8');
+
+    if (hls) { hls.destroy(); hls = null; }
+
+    if (Hls.isSupported()) {
+      hls = new Hls({
+        enableWorker: true,
+        lowLatencyMode: false,
+        backBufferLength: 90
+      });
+
+      hls.loadSource(src);
+      hls.attachMedia(videoEl);
+
+      hls.on(Hls.Events.MANIFEST_PARSED, (_, data) => {
+        populateQualityMenu(data.levels);
+        videoEl.play().catch(() => {});
+      });
+
+      hls.on(Hls.Events.ERROR, (_, data) => {
+        if (data.fatal) {
+          showBanner('Playback error: ' + data.details, 'error');
+        }
+      });
+
+      // Stats polling
+      setInterval(updateStats, 1000);
+
+    } else if (videoEl.canPlayType('application/vnd.apple.mpegurl')) {
+      videoEl.src = src;
+      videoEl.play().catch(() => {});
+    } else {
+      showBanner('HLS is not supported in your browser.', 'error');
+      return;
+    }
+
+    document.getElementById('playerCard').classList.add('visible');
+  }
+
+  function populateQualityMenu(levels) {
+    const sel = document.getElementById('qualitySelect');
+    sel.innerHTML = '<option value="-1">Auto (ABR)</option>';
+    levels.forEach((l, i) => {
+      const opt = document.createElement('option');
+      opt.value = i;
+      opt.textContent = l.height + 'p — ' + Math.round(l.bitrate / 1000) + ' kbps';
+      sel.appendChild(opt);
+    });
+  }
+
+  function changeQuality() {
+    if (!hls) return;
+    const val = parseInt(document.getElementById('qualitySelect').value);
+    hls.currentLevel = val;
+  }
+
+  function updateStats() {
+    if (!hls) return;
+    const level = hls.currentLevel >= 0 ? hls.levels[hls.currentLevel] : null;
+    const autoLevel = hls.autoLevelEnabled ? ' (Auto)' : '';
+    document.getElementById('statRes').textContent = level
+      ? level.width + 'x' + level.height + autoLevel : 'Auto';
+    document.getElementById('statBw').textContent =
+      Math.round(hls.bandwidthEstimate / 1000) + ' kbps';
+
+    const videoEl = document.getElementById('videoEl');
+    if (videoEl.buffered.length > 0) {
+      const buf = videoEl.buffered.end(videoEl.buffered.length - 1) - videoEl.currentTime;
+      document.getElementById('statBuf').textContent = buf.toFixed(1) + 's';
+    }
+    // FPS via playbackRate approximation
+    document.getElementById('statFps').textContent =
+      level ? (level.frameRate || '—') : '—';
+  }
+
+  function stopPoll() {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    document.getElementById('playerCard').classList.remove('visible');
+    document.getElementById('progressCard').classList.remove('visible');
+    document.getElementById('infoPanel').classList.remove('visible');
+    if (hls) { hls.destroy(); hls = null; }
+  }
+
+  function formatDuration(seconds) {
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = Math.floor(seconds % 60);
+    if (h > 0) return h + ':' + String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+    return m + ':' + String(s).padStart(2,'0');
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+target/
+*.class
+*.jar
+*.war
+*.ear
+*.log
+
+# Storage dirs (runtime generated)
+storage/
+uploads/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env
+.env
+*.env.local
+
+# Maven wrapper
+!.mvn/wrapper/maven-wrapper.jar

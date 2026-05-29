@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <title>Sign In — Encoding VOD</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" th:href="@{/css/ui.css}"/>
+  <style>
+    body { display:flex; align-items:center; justify-content:center; min-height:100vh; padding:20px; }
+    .login-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 48px 44px;
+      width: min(420px, 100%);
+      box-shadow: 0 0 80px var(--accent-glow);
+    }
+    .login-logo {
+      text-align: center; margin-bottom: 32px;
+    }
+    .login-logo .brand-icon {
+      width: 52px; height: 52px; font-size: 24px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-light));
+      border-radius: 14px;
+      display: inline-flex; align-items: center; justify-content: center;
+      margin-bottom: 14px;
+    }
+    .login-logo h1 { font-size: 1.4rem; font-weight: 700; }
+    .login-logo p  { font-size: 0.83rem; color: var(--muted); margin-top: 4px; }
+    .divider { height:1px; background: var(--border); margin: 24px 0; }
+    .login-btn {
+      width:100%; padding:13px;
+      background: linear-gradient(135deg, var(--accent), #9333ea);
+      color:#fff; border:none; border-radius: var(--radius-sm);
+      font-size:0.95rem; font-weight:600; cursor:pointer;
+      transition: opacity 0.2s, transform 0.15s;
+    }
+    .login-btn:hover { opacity:0.88; transform: translateY(-1px); }
+    .login-footer { text-align:center; margin-top:20px; font-size:0.78rem; color:var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="brand-icon">🎬</div>
+      <h1>Encoding VOD</h1>
+      <p>Sign in to the admin console</p>
+    </div>
+
+    <div th:if="${param.error}" class="alert alert-error" style="margin-bottom:16px">
+      ❌ Invalid email or password.
+    </div>
+    <div th:if="${param.logout}" class="alert alert-success" style="margin-bottom:16px">
+      ✅ You have been signed out.
+    </div>
+
+    <form th:action="@{/login}" method="post">
+      <div class="form-group">
+        <label class="form-label" for="username">Email Address</label>
+        <input id="username" name="username" type="email"
+               class="form-control" placeholder="you@example.com"
+               autocomplete="email" required autofocus/>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="password">Password</label>
+        <input id="password" name="password" type="password"
+               class="form-control" placeholder="••••••••"
+               autocomplete="current-password" required/>
+      </div>
+
+      <div class="divider"></div>
+      <button type="submit" class="login-btn">Sign In →</button>
+    </form>
+
+    <div class="login-footer">
+      Don't have an account? Use
+      <code style="color:var(--accent-light)">POST /api/auth/register</code>
+    </div>
+  </div>
+</body>
+</html>

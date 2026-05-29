@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(pageTitle='Encoding Jobs', page='jobs', content=~{::main}, scripts=~{::script}, headExtra=~{::style})}">
+<style>
+  .filter-bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:20px; }
+  .filter-btn { padding:6px 16px; border-radius:20px; border:1px solid var(--border);
+                background:var(--bg-card); color:var(--muted); text-decoration:none; font-size:0.8rem;
+                transition:all 0.15s; cursor:pointer; }
+  .filter-btn:hover, .filter-btn.active { background:var(--accent-dim); color:var(--accent-light); border-color:var(--accent); }
+  .prog-cell { min-width:120px; }
+</style>
+<main>
+  <div class="page-header">
+    <div>
+      <div class="page-title">Encoding Jobs</div>
+      <div class="page-sub" th:text="'Total: ' + ${jobs.totalElements} + ' jobs'">Jobs</div>
+    </div>
+  </div>
+
+  <!-- Status filter -->
+  <div class="filter-bar">
+    <a th:href="@{/ui/jobs}"
+       th:classappend="${statusFilter == null} ? ' active'" class="filter-btn">All</a>
+    <a th:each="s : ${statuses}"
+       th:href="@{/ui/jobs(status=${s.name()})}"
+       th:text="${s.name()}"
+       th:classappend="${statusFilter == s.name()} ? ' active'"
+       class="filter-btn">STATUS</a>
+  </div>
+
+  <div class="card">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Video</th>
+            <th>Status</th>
+            <th>Progress</th>
+            <th>Stage</th>
+            <th>Priority</th>
+            <th>Retries</th>
+            <th>Started</th>
+            <th>Completed</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:if="${jobs.isEmpty()}">
+            <td colspan="10">
+              <div class="empty-state">
+                <div class="empty-icon">⚙️</div>
+                <div>No encoding jobs found.</div>
+              </div>
+            </td>
+          </tr>
+          <tr th:each="job : ${jobs}">
+            <td class="text-muted text-sm" th:text="${job.id}">1</td>
+            <td>
+              <a th:href="@{/ui/videos/{id}(id=${job.videoId})}"
+                 class="truncate" style="display:block;max-width:180px"
+                 th:text="${job.videoId}">video-id</a>
+            </td>
+            <td>
+              <span th:class="'badge badge-' + ${job.status.name().toLowerCase()}"
+                    th:text="${job.status}">STATUS</span>
+            </td>
+            <td class="prog-cell">
+              <div class="progress-label" style="margin-bottom:4px">
+                <span class="text-sm text-muted" th:text="${job.progress + '%'}">0%</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" th:style="'width:' + ${job.progress} + '%'"></div>
+              </div>
+            </td>
+            <td class="text-muted text-sm truncate" style="max-width:160px"
+                th:text="${job.currentStage ?: '—'}">—</td>
+            <td class="text-sm" th:text="${job.priority}">0</td>
+            <td class="text-sm text-muted" th:text="${job.retryCount + '/' + job.maxRetries}">0/3</td>
+            <td class="text-sm text-muted"
+                th:text="${job.startedAt != null ? #temporals.format(job.startedAt,'dd MMM HH:mm') : '—'}">—</td>
+            <td class="text-sm text-muted"
+                th:text="${job.completedAt != null ? #temporals.format(job.completedAt,'dd MMM HH:mm') : '—'}">—</td>
+            <td>
+              <div style="display:flex;gap:6px;flex-wrap:nowrap">
+                <form th:if="${job.status.name() == 'QUEUED' or job.status.name() == 'RUNNING'}"
+                      th:action="@{/ui/jobs/{id}/cancel(id=${job.id})}" method="post">
+                  <button class="btn btn-danger btn-sm">Cancel</button>
+                </form>
+                <form th:if="${job.status.name() == 'FAILED' or job.status.name() == 'CANCELLED'}"
+                      th:action="@{/ui/jobs/{id}/retry(id=${job.id})}" method="post">
+                  <button class="btn btn-warning btn-sm">Retry</button>
+                </form>
+                <a th:href="@{/ui/videos/{id}(id=${job.videoId})}" class="btn btn-ghost btn-sm">Video</a>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    <div style="padding:16px 20px;display:flex;align-items:center;gap:10px;border-top:1px solid var(--border)"
+         th:if="${jobs.totalPages > 1}">
+      <a th:if="${currentPage > 0}"
+         th:href="@{/ui/jobs(page=${currentPage - 1}, status=${statusFilter})}"
+         class="btn btn-ghost btn-sm">← Prev</a>
+      <span class="text-muted text-sm"
+            th:text="'Page ' + (${currentPage} + 1) + ' of ' + ${jobs.totalPages}">Page</span>
+      <a th:if="${currentPage < jobs.totalPages - 1}"
+         th:href="@{/ui/jobs(page=${currentPage + 1}, status=${statusFilter})}"
+         class="btn btn-ghost btn-sm">Next →</a>
+    </div>
+  </div>
+
+  <!-- Auto-refresh while jobs are running -->
+  <div th:if="${jobs.content.?[status.name() == 'RUNNING' or status.name() == 'QUEUED'].size() > 0}"
+       style="margin-top:12px;font-size:0.78rem;color:var(--muted);text-align:center">
+    ⏱ Active jobs detected — page refreshes every 8 seconds
+  </div>
+</main>
+
+<script th:inline="javascript">
+  const hasActive = /*[[${jobs.content.?[status.name() == 'RUNNING' or status.name() == 'QUEUED'].size() > 0}]]*/ false;
+  if (hasActive) setTimeout(() => location.reload(), 8000);
+</script>
+</html>

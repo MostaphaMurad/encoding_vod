@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(pageTitle='Videos', page='videos', content=~{::main}, scripts=~{::script}, headExtra=~{::style})}">
+<style>
+  .status-dot { width:8px; height:8px; border-radius:50%; display:inline-block; margin-right:4px; }
+  .dot-ready  { background:#10b981; } .dot-failed  { background:#ef4444; }
+  .dot-proc   { background:#3b82f6; } .dot-pending { background:#64748b; }
+  .file-drop-label { cursor:pointer; display:block; }
+  #fileNameDisplay { margin-top:8px; font-size:0.8rem; color:var(--accent-light); }
+</style>
+<main>
+  <div class="page-header">
+    <div>
+      <div class="page-title">Videos</div>
+      <div class="page-sub" th:text="'Total: ' + ${videos.totalElements} + ' videos'">Videos</div>
+    </div>
+    <div style="display:flex;gap:10px">
+      <button class="btn btn-ghost btn-sm" onclick="openModal('urlModal')">🔗 From URL</button>
+      <button class="btn btn-primary" onclick="openModal('uploadModal')">⬆️ Upload Video</button>
+    </div>
+  </div>
+
+  <!-- Videos table -->
+  <div class="card">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Status</th>
+            <th>Source</th>
+            <th>Duration</th>
+            <th>Size</th>
+            <th>Resolution</th>
+            <th>Created</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:if="${videos.isEmpty()}">
+            <td colspan="8">
+              <div class="empty-state">
+                <div class="empty-icon">🎬</div>
+                <div>No videos yet. Upload your first video!</div>
+              </div>
+            </td>
+          </tr>
+          <tr th:each="v : ${videos}">
+            <td>
+              <a th:href="@{/ui/videos/{id}(id=${v.id})}"
+                 th:title="${v.title}"
+                 class="truncate"
+                 style="display:block;max-width:220px"
+                 th:text="${v.title}">Title</a>
+            </td>
+            <td>
+              <span th:class="'badge badge-' + ${v.status.name().toLowerCase()}"
+                    th:text="${v.status}">STATUS</span>
+            </td>
+            <td>
+              <span class="badge badge-pending"
+                    th:text="${v.sourceType}">UPLOAD</span>
+            </td>
+            <td class="text-muted text-sm"
+                th:text="${v.durationSeconds != null ? #numbers.formatDecimal(v.durationSeconds,1,0) + 's' : '—'}">—</td>
+            <td class="text-muted text-sm"
+                th:text="${v.originalSizeBytes != null ? #numbers.formatDecimal(v.originalSizeBytes / 1048576.0, 1, 1) + ' MB' : '—'}">—</td>
+            <td class="text-muted text-sm"
+                th:text="${v.sourceWidth != null ? v.sourceWidth + '×' + v.sourceHeight : '—'}">—</td>
+            <td class="text-muted text-sm"
+                th:text="${#temporals.format(v.createdAt, 'dd MMM HH:mm')}">—</td>
+            <td>
+              <div style="display:flex;gap:6px">
+                <a th:href="@{/ui/videos/{id}(id=${v.id})}" class="btn btn-ghost btn-sm">View</a>
+                <form th:action="@{/ui/videos/{id}/delete(id=${v.id})}" method="post"
+                      onsubmit="return confirm('Delete this video and all its files?')">
+                  <button type="submit" class="btn btn-danger btn-sm">🗑</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    <div style="padding:16px 20px;display:flex;align-items:center;gap:10px;border-top:1px solid var(--border)"
+         th:if="${videos.totalPages > 1}">
+      <a th:if="${currentPage > 0}"
+         th:href="@{/ui/videos(page=${currentPage - 1})}" class="btn btn-ghost btn-sm">← Prev</a>
+      <span class="text-muted text-sm"
+            th:text="'Page ' + (${currentPage} + 1) + ' of ' + ${videos.totalPages}">Page</span>
+      <a th:if="${currentPage < videos.totalPages - 1}"
+         th:href="@{/ui/videos(page=${currentPage + 1})}" class="btn btn-ghost btn-sm">Next →</a>
+    </div>
+  </div>
+
+  <!-- ── Upload Modal ─────────────────────────────────────────────────────── -->
+  <div id="uploadModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        ⬆️ Upload Video
+        <button class="modal-close" onclick="closeModal('uploadModal')">✕</button>
+      </div>
+      <form th:action="@{/ui/videos/upload}" method="post" enctype="multipart/form-data">
+        <div class="modal-body">
+          <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+            <label class="file-drop-label">
+              <div class="upload-icon">📁</div>
+              <div style="font-size:0.9rem;font-weight:500">Click to select or drag &amp; drop</div>
+              <div style="font-size:0.78rem;margin-top:6px">MP4, MKV, MOV, AVI, WEBM supported</div>
+              <input id="fileInput" name="file" type="file"
+                     accept="video/*" onchange="updateFileName(this)"/>
+            </label>
+            <div id="fileNameDisplay"></div>
+          </div>
+          <div class="form-group mt-4">
+            <label class="form-label">Title (optional)</label>
+            <input name="title" type="text" class="form-control" placeholder="Leave blank to use filename"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Priority (higher = first)</label>
+            <input name="priority" type="number" class="form-control" value="0" min="0" max="100"/>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" onclick="closeModal('uploadModal')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Upload &amp; Queue</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ── From URL Modal ───────────────────────────────────────────────────── -->
+  <div id="urlModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        🔗 Encode from URL
+        <button class="modal-close" onclick="closeModal('urlModal')">✕</button>
+      </div>
+      <form th:action="@{/ui/videos/from-url}" method="post">
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label">Video URL</label>
+            <input name="url" type="url" class="form-control"
+                   placeholder="https://example.com/video.mp4" required/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Title</label>
+            <input name="title" type="text" class="form-control"
+                   placeholder="My Remote Video" required/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Priority</label>
+            <input name="priority" type="number" class="form-control" value="0" min="0" max="100"/>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" onclick="closeModal('urlModal')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Download &amp; Queue</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</main>
+
+<script>
+  function openModal(id) { document.getElementById(id).classList.add('open'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+  // Close on backdrop click
+  document.querySelectorAll('.modal-backdrop').forEach(el =>
+    el.addEventListener('click', e => { if (e.target === el) el.classList.remove('open'); }));
+
+  function updateFileName(input) {
+    const display = document.getElementById('fileNameDisplay');
+    display.textContent = input.files[0] ? '📄 ' + input.files[0].name : '';
+  }
+
+  // Drag and drop
+  const zone = document.getElementById('uploadZone');
+  if (zone) {
+    zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+    zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+    zone.addEventListener('drop', e => {
+      e.preventDefault(); zone.classList.remove('drag-over');
+      const f = e.dataTransfer.files[0];
+      if (f) {
+        document.getElementById('fileInput').files = e.dataTransfer.files;
+        document.getElementById('fileNameDisplay').textContent = '📄 ' + f.name;
+      }
+    });
+  }
+</script>
+</html>
